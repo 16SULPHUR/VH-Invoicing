@@ -58,6 +58,7 @@ const STYLES = `
 .vhb-settle{height:22mm;margin-top:auto;display:grid;grid-template-columns:1fr 50mm;gap:5mm;align-items:start;overflow:visible!important}
 .vhb-split{display:grid;gap:1.3mm;align-content:start;min-width:0}
 .vhb-chips{display:flex;gap:1.5mm;flex-wrap:wrap}
+.vhb-split.stamped .vhb-chips{max-width:calc(100% - 42mm)}
 .vhb-chip{border:.3mm solid var(--ink);border-radius:99px;padding:.8mm 2.3mm;font-size:9.5px;font-weight:600;white-space:nowrap}
 .vhb-chip b{font-weight:800}
 .vhb-note{font-size:9px;line-height:1.4;border-left:.8mm solid var(--rani);padding:.4mm 0 .4mm 2.3mm;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -149,18 +150,20 @@ function Settle({ total, payments, note }) {
   const cash = toNumber(payments?.cash);
   const upi = toNumber(payments?.upi);
   const credit = toNumber(payments?.credit);
-  const known = Boolean(payments) && cash + upi + credit > 0;
-  const paidNow = cash + upi;
+  const storeCredit = toNumber(payments?.store_credit);
+  const known = Boolean(payments) && cash + upi + credit + storeCredit > 0;
+  const paidNow = cash + upi + storeCredit;
 
   const chips = [
     ["Cash", cash],
     ["UPI", upi],
+    [payments?.store_credit_note ? `Credit note ${payments.store_credit_note}` : "Credit note", storeCredit],
     ["Credit", credit],
   ].filter(([, amount]) => amount > 0);
 
   return (
     <div className="vhb-settle">
-      <div className="vhb-split">
+      <div className={known && credit === 0 ? "vhb-split stamped" : "vhb-split"}>
         {known && (
           <>
             <span className="vhb-cap">Paid by</span>
@@ -273,7 +276,7 @@ export const PrintableInvoice = ({
   const pages = paginateBill(lines);
   const itemCount = lines.reduce((sum, line) => sum + toNumber(line.quantity), 0);
   const credit = toNumber(payments?.credit);
-  const unpaid = !payments || toNumber(payments.cash) + toNumber(payments.upi) + credit === 0;
+  const unpaid = !payments || toNumber(payments.cash) + toNumber(payments.upi) + toNumber(payments.store_credit) + credit === 0;
   const dueAmount = unpaid ? toNumber(total) : credit;
 
   return (

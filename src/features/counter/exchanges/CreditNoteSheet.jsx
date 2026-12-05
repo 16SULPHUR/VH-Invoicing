@@ -1,34 +1,30 @@
 import { useEffect, useState } from "react";
-import { Printer, TriangleAlert } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Printer, ReceiptIndianRupee, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field } from "@/components/common/Field";
 import { useToast } from "@/hooks/use-toast";
 import { formatRupees } from "@/utils/formatters";
 import { formatDateDDMMMYYYY } from "@/utils/date";
 import { ToolSheet } from "../components/ToolSheet";
-import { MoneyInput, StatusPill } from "../components/Bits";
+import { StatusPill } from "../components/Bits";
 import { useSaveTool } from "../hooks/useShopTools";
 import { usePrintSlip } from "../hooks/usePrintSlip";
 import { CREDIT_STATUS, creditBalance, isExpired, isUsable, settledAmount } from "../lib/credit";
 import { creditNoteSlip, longDateYear } from "../lib/slips";
 import { formatPhone, rupees, stockMoves } from "../lib/shopTools";
 
-/** A credit note's balance, what it was used on, and using it against a bill. */
+/** A credit note's balance, what it was used on, and using it on a bill at the till. */
 export function CreditNoteSheet({ open, note, onClose }) {
   const { toast } = useToast();
+  const navigate = useNavigate();
   const save = useSaveTool("credit_notes");
   const printSlip = usePrintSlip();
-  const [billNo, setBillNo] = useState("");
-  const [amount, setAmount] = useState(0);
   const [acceptExpired, setAcceptExpired] = useState(false);
   const [voiding, setVoiding] = useState(null);
 
   useEffect(() => {
     if (!open || !note) return;
-    setBillNo("");
-    setAmount(creditBalance(note));
     setAcceptExpired(false);
     setVoiding(null);
   }, [open, note]);
@@ -38,27 +34,12 @@ export function CreditNoteSheet({ open, note, onClose }) {
   const expired = isExpired(note);
   const status = CREDIT_STATUS[note.status] ?? CREDIT_STATUS.open;
   const canUse = isUsable(note) && (!expired || acceptExpired);
-  const validUse = canUse && Number(billNo) > 0 && amount > 0 && amount <= balance;
 
-  const redeem = () => {
-    const redeemed = rupees(note.redeemed) + amount;
-    save.mutate(
-      {
-        record: note,
-        row: {
-          redeemed,
-          redemptions: [...(note.redemptions ?? []), { bill_no: Number(billNo), amount, at: new Date().toISOString() }],
-          status: redeemed >= rupees(note.amount) ? "used" : "open",
-        },
-      },
-      {
-        onSuccess: (saved) =>
-          toast({
-            title: `${formatRupees(amount)} used on bill #${billNo}`,
-            description: creditBalance(saved) > 0 ? `${formatRupees(creditBalance(saved))} left on ${saved.token}.` : `${saved.token} is fully used.`,
-          }),
-      }
+  const openTill = () => {
+    const params = new URLSearchParams(
+      Object.entries({ name: note.customer_name, phone: note.customer_phone, cn: note.token }).filter(([, value]) => value)
     );
+    navigate(`/?${params}`);
   };
 
   const voidNote = () =>
@@ -91,8 +72,8 @@ export function CreditNoteSheet({ open, note, onClose }) {
         <Printer className="h-4 w-4" aria-hidden />
       </Button>
       {isUsable(note) && (
-        <Button className="press block-shadow flex-1" disabled={!validUse || save.isPending} onClick={redeem}>
-          Use {amount > 0 ? formatRupees(amount) : ""} on bill {billNo ? `#${billNo}` : ""}
+        <Button className="press block-shadow flex-1" disabled={!canUse} onClick={openTill}>
+          <ReceiptIndianRupee className="h-4 w-4" aria-hidden /> Use {formatRupees(balance)} at the till
         </Button>
       )}
     </>
@@ -133,7 +114,7 @@ export function CreditNoteSheet({ open, note, onClose }) {
         <>
           {isUsable(note) && (
             <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
-              <p className="font-display text-base font-bold">Use against a bill</p>
+              <p className="font-display text-base font-bold">Use on a new bill</p>
               {expired && (
                 <label className="flex items-start gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
                   <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -143,18 +124,9 @@ export function CreditNoteSheet({ open, note, onClose }) {
                   </span>
                 </label>
               )}
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Bill number" htmlFor="credit-bill">
-                  <Input id="credit-bill" inputMode="numeric" value={billNo} onChange={(event) => setBillNo(event.target.value.replace(/\D/g, ""))} />
-                </Field>
-                <Field label="Amount" htmlFor="credit-amount" error={amount > balance ? `Only ${formatRupees(balance)} left` : null}>
-                  <MoneyInput id="credit-amount" value={amount} onChange={setAmount} />
-                </Field>
-              </div>
-              <p className="rounded-xl border-l-4 border-rani bg-accent px-3 py-2 text-xs leading-relaxed">
-                At the till, bill the new pieces as usual and put the credit note amount in the <b>Cash</b> box of the
-                payment, with the rest paid as cash, UPI or credit. The till does not know about credit notes, so the
-                cash count for the day will be higher by this amount.
+              <p className="text-sm leading-relaxed">
+                Opens the till with this credit note on the bill. Scan the new pieces and the till asks only for the
+                difference. If they cost less, it shows what to give back, or the rest stays on the note.
               </p>
             </section>
           )}
@@ -179,14 +151,23 @@ export function CreditNoteSheet({ open, note, onClose }) {
             <section className="space-y-1.5">
               <p className="eyebrow">Used</p>
               <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface text-sm">
-                {note.redemptions.map((use) => (
-                  <li key={use.at} className="flex justify-between gap-3 px-3 py-2">
-                    <span>
-                      Bill #{use.bill_no} <span className="text-muted-foreground">· {formatDateDDMMMYYYY(use.at)}</span>
-                    </span>
-                    <span className="tabular-nums">{formatRupees(use.amount)}</span>
-                  </li>
-                ))}
+                {note.redemptions.map((use) => {
+                  const back = rupees(use.change_cash) + rupees(use.change_upi);
+                  return (
+                    <li key={use.at} className="flex justify-between gap-3 px-3 py-2">
+                      <span>
+                        Bill #{use.bill_no} <span className="text-muted-foreground">· {formatDateDDMMMYYYY(use.at)}</span>
+                        {use.bill_deleted && <span className="text-muted-foreground"> · bill deleted</span>}
+                        {back > 0 && (
+                          <span className="block text-xs text-muted-foreground">
+                            {formatRupees(back)} given back {rupees(use.change_cash) > 0 ? "in cash" : "by UPI"}
+                          </span>
+                        )}
+                      </span>
+                      <span className="tabular-nums">{formatRupees(rupees(use.amount) + back)}</span>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           )}

@@ -59,6 +59,25 @@ export const invoiceService = {
     );
   },
 
+  /** Saves a bill part-paid by a credit note and uses the note, in one go. Needs a connection. */
+  async createInvoiceWithCredit(invoice, { noteId, changeCash = 0, changeUpi = 0 }) {
+    const { data, error } = await supabase.rpc("vh_create_bill_with_credit", {
+      p_bill: invoice,
+      p_note_id: noteId,
+      p_change_cash: changeCash,
+      p_change_upi: changeUpi,
+    });
+    if (error) {
+      if (error.code === "PGRST202" || error.code === "42883") {
+        throw Object.assign(new Error("Run docs/schema/exchange.sql in Supabase first."), { code: error.code });
+      }
+      throw error;
+    }
+    const saved = asSynced(data.invoice);
+    await db.invoices.put(saved);
+    return { ...saved, stockFailures: data.stock_failures, note: data.note };
+  },
+
   async _createOffline(invoice) {
     const offlineId = generateOfflineId();
     const offlineInvoice = {

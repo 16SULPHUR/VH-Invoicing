@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Minus, Plus, Printer, TriangleAlert, Undo2 } from "lucide-react";
+import { ArrowLeftRight, Minus, Plus, Printer, TriangleAlert, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/common/Field";
@@ -40,8 +40,12 @@ function QuantityStepper({ value, max, onChange, label }) {
   );
 }
 
-/** Pick what is coming back from a bill, how it is refunded, and print the credit note. */
-export function ReturnSheet({ open, invoice, notes, onClose, onReturned }) {
+/**
+ * Pick what is coming back from a bill, how it is refunded, and print the credit note.
+ * As an exchange, it all becomes store credit and the till then bills the new pieces against it.
+ */
+export function ReturnSheet({ open, mode = "return", invoice, notes, onClose, onReturned }) {
+  const exchange = mode === "exchange";
   const { toast } = useToast();
   const { isOnline: online } = useOnlineStatus();
   const { settings } = useShopSettings();
@@ -80,7 +84,7 @@ export function ReturnSheet({ open, invoice, notes, onClose, onReturned }) {
 
   if (!invoice) return null;
 
-  const store = amount - refund.cash - refund.upi - refund.due;
+  const store = exchange ? amount : amount - refund.cash - refund.upi - refund.due;
   const windowDays = Math.floor(toNumber(settings.exchange_days));
   const age = daysSince(invoice.date);
   const late = windowDays > 0 && age > windowDays;
@@ -115,14 +119,18 @@ export function ReturnSheet({ open, invoice, notes, onClose, onReturned }) {
     try {
       const result = await returnGoods.mutateAsync({
         lines: picked,
-        cash: refund.cash,
-        upi: refund.upi,
-        due: refund.due,
+        cash: exchange ? 0 : refund.cash,
+        upi: exchange ? 0 : refund.upi,
+        due: exchange ? 0 : refund.due,
         expiresOn: store > 0 && expiry ? addDays(todayLocal(), expiry) : null,
-        note: note.trim(),
+        note: note.trim() || (exchange ? "Exchange" : ""),
       });
-      printSlip(creditNoteSlip(result.note));
-      toast({ title: `Credit note ${result.note.token} for ${formatRupees(result.note.amount)}`, description: "The bill is unchanged. The return is in the reports and books." });
+      if (exchange) {
+        toast({ title: `Credit note ${result.note.token} for ${formatRupees(result.note.amount)}`, description: "Now scan the new pieces on the till." });
+      } else {
+        printSlip(creditNoteSlip(result.note));
+        toast({ title: `Credit note ${result.note.token} for ${formatRupees(result.note.amount)}`, description: "The bill is unchanged. The return is in the reports and books." });
+      }
       onReturned?.(result);
       onClose();
     } catch {
@@ -134,13 +142,14 @@ export function ReturnSheet({ open, invoice, notes, onClose, onReturned }) {
     <ToolSheet
       open={open}
       onClose={onClose}
-      title={`Return from bill #${invoice.id}`}
+      title={`${exchange ? "Exchange" : "Return"} from bill #${invoice.id}`}
       description={`${invoice.customerName || "Walk-in"} · ${formatInvoiceDate(invoice.date)}`}
       footer={
         <>
           {error && <p role="alert" className="w-full text-xs text-destructive">{error}</p>}
           <Button className="press block-shadow w-full" disabled={amount <= 0 || Boolean(error) || returnGoods.isPending} onClick={submit}>
-            <Printer className="h-4 w-4" aria-hidden /> {returnGoods.isPending ? "Saving…" : `Return ${formatRupees(amount)} and print`}
+            {exchange ? <ArrowLeftRight className="h-4 w-4" aria-hidden /> : <Printer className="h-4 w-4" aria-hidden />}{" "}
+            {returnGoods.isPending ? "Saving…" : exchange ? `Take back ${formatRupees(amount)}, pick new pieces` : `Return ${formatRupees(amount)} and print`}
           </Button>
         </>
       }
@@ -204,7 +213,18 @@ export function ReturnSheet({ open, invoice, notes, onClose, onReturned }) {
         </ul>
       </section>
 
-      {amount > 0 && (
+      {exchange && (
+        <section className="space-y-1 rounded-2xl border-[1.5px] border-indigo bg-indigo/10 p-4 text-sm">
+          <p className="font-display text-base font-bold">How the exchange works</p>
+          <p>
+            {amount > 0 ? <b>{formatRupees(amount)}</b> : "What comes back"} becomes a credit note. The till then opens with it
+            on the bill. Scan the new pieces and the till asks only for the difference. If the new pieces cost less, it shows
+            what to give back, or the rest can stay on the note.
+          </p>
+        </section>
+      )}
+
+      {amount > 0 && !exchange && (
         <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
           <div className="flex items-baseline justify-between">
             <p className="font-display text-base font-bold">Refund</p>
