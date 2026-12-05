@@ -11,7 +11,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogPanel, DialogStack, DialogStackTitle } from "@/components/common/DialogStack";
 import { OfflineBadge } from "@/components/common/OfflineBadge";
 import { useToast } from "@/hooks/use-toast";
 import { formatRupees } from "@/utils/formatters";
@@ -22,7 +22,7 @@ import { UpiPaymentCard } from "./UpiPaymentCard";
 import { usePrintDocument } from "../hooks/useInvoicePrinting";
 import { useShareInvoicePdf } from "../hooks/useInvoiceSharing";
 import { ICON_STROKE } from "@/config/navigation";
-import { formatInvoiceDate } from "@/utils/date";
+import { formatDateDDMMMYYYY, formatInvoiceDate } from "@/utils/date";
 import { BillWhatsAppButton, OffersSwitch } from "@/features/whatsapp/components/BillWhatsApp";
 import { useWhatsAppSettings } from "@/features/whatsapp/hooks/useWhatsApp";
 import { appOrigin } from "@/features/whatsapp/lib/rules";
@@ -32,12 +32,14 @@ import { billShareText } from "../billShareText";
 import { useBillReturns } from "@/features/returns/hooks/useBillReturns";
 import { ReturnAction } from "@/features/returns/components/ReturnAction";
 import { ReturnsSummary } from "@/features/returns/components/ReturnsSummary";
-import { PaymentHistory } from "./PaymentHistory";
+import { ReturnsList } from "@/features/returns/components/ReturnsDialog";
+import { PaymentHistory, PaymentHistoryButton } from "./PaymentHistory";
 
 export function InvoiceModal({ invoice, onClose, onEdit, onDelete, onChanged }) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showQR, setShowQR] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
+  const [side, setSide] = useState(null);
   const printDocument = usePrintDocument();
   const shareInvoicePdf = useShareInvoicePdf();
   const { toast } = useToast();
@@ -48,6 +50,8 @@ export function InvoiceModal({ invoice, onClose, onEdit, onDelete, onChanged }) 
 
   if (!invoice) return null;
   const hasReturns = returns.length > 0;
+  const toggleSide = (name) => setSide((current) => (current === name ? null : name));
+  const returned = returns.reduce((sum, note) => sum + Number(note.amount || 0), 0);
 
   const printable = (
     <PrintableInvoice
@@ -107,22 +111,20 @@ export function InvoiceModal({ invoice, onClose, onEdit, onDelete, onChanged }) 
 
   return (
     <>
-      <Dialog open onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="max-h-[92dvh] max-w-5xl overflow-y-auto p-0">
-          <DialogHeader className="flex-row items-center justify-between gap-3 border-b border-border p-4">
-            <DialogTitle className="flex items-center gap-2 text-2xl font-extrabold">
+      <DialogStack onClose={onClose}>
+        <DialogPanel
+          className={side ? "max-w-5xl flex-1" : "w-full max-w-5xl"}
+          titleAs={DialogStackTitle}
+          title={
+            <>
               Bill #{invoice.id}
-              {invoice._syncStatus && invoice._syncStatus !== "synced" && (
-                <OfflineBadge syncStatus={invoice._syncStatus} />
-              )}
-            </DialogTitle>
-          </DialogHeader>
-
+              {invoice._syncStatus && invoice._syncStatus !== "synced" && <OfflineBadge syncStatus={invoice._syncStatus} />}
+            </>
+          }
+          onClose={onClose}
+        >
           <div className="grid gap-4 p-4 lg:grid-cols-[1fr_16rem]">
-            <div className="min-w-0 space-y-4">
-              <div className="max-h-[68dvh] overflow-auto rounded-2xl bg-secondary p-4">{printable}</div>
-              <PaymentHistory invoice={invoice} />
-            </div>
+            <div className="max-h-[72dvh] min-w-0 overflow-auto rounded-2xl bg-secondary p-4">{printable}</div>
 
             <div className="space-y-4">
               <dl className="grid grid-cols-2 gap-2 lg:grid-cols-1">
@@ -148,7 +150,8 @@ export function InvoiceModal({ invoice, onClose, onEdit, onDelete, onChanged }) 
                 ))}
               </dl>
 
-              <ReturnsSummary invoice={invoice} notes={returns} onChanged={onChanged} />
+              <PaymentHistoryButton invoice={invoice} active={side === "history"} onOpen={() => toggleSide("history")} />
+              <ReturnsSummary invoice={invoice} notes={returns} onChanged={onChanged} active={side === "returns"} onOpen={() => toggleSide("returns")} />
 
               <div className="grid gap-2">
                 <BillWhatsAppButton invoice={invoice} />
@@ -209,8 +212,29 @@ export function InvoiceModal({ invoice, onClose, onEdit, onDelete, onChanged }) 
               {showQR && <UpiPaymentCard amount={invoice.total} />}
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
+        </DialogPanel>
+
+        {side === "history" && (
+          <DialogPanel className="w-[26rem] shrink-0" title="Payment history" description={`Bill #${invoice.id} · ${invoice.customerName || "Walk-in"}`} closeLabel="Close payment history" onClose={() => setSide(null)}>
+            <div className="p-4">
+              <PaymentHistory invoice={invoice} />
+            </div>
+          </DialogPanel>
+        )}
+        {side === "returns" && hasReturns && (
+          <DialogPanel
+            className="w-[26rem] shrink-0"
+            title="Returns"
+            description={`${formatDateDDMMMYYYY(invoice.date)} · returned ${formatRupees(returned)} of ${formatRupees(invoice.total)}`}
+            closeLabel="Close returns"
+            onClose={() => setSide(null)}
+          >
+            <div className="p-4">
+              <ReturnsList invoice={invoice} notes={returns} onEmpty={() => setSide(null)} onChanged={onChanged} />
+            </div>
+          </DialogPanel>
+        )}
+      </DialogStack>
 
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>

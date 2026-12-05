@@ -93,13 +93,29 @@ function ReturnCard({ note, invoice, onEdit, onDelete }) {
   );
 }
 
-/** Every return made on a bill, side by side, with print, edit and delete. */
+/** Every return made on a bill, with print, edit and delete. */
 export function ReturnsDialog({ invoice, notes, onClose, onChanged }) {
+  const returned = notes.reduce((sum, note) => sum + Number(note.amount || 0), 0);
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[92dvh] max-w-4xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-2xl font-extrabold">Returns on bill #{invoice.id}</DialogTitle>
+          <DialogDescription>
+            {invoice.customerName || "Walk-in"} · {formatDateDDMMMYYYY(invoice.date)} · returned {formatRupees(returned)} of {formatRupees(invoice.total)}
+          </DialogDescription>
+        </DialogHeader>
+        <ReturnsList invoice={invoice} notes={notes} onEmpty={onClose} onChanged={onChanged} className="md:grid-cols-2" />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function ReturnsList({ invoice, notes, onEmpty, onChanged, className = "" }) {
   const { toast } = useToast();
   const cancel = useCancelReturn(invoice);
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
-  const returned = notes.reduce((sum, note) => sum + Number(note.amount || 0), 0);
   const editingNote = editing ? notes.find((note) => note.id === editing) ?? null : null;
 
   const confirmDelete = async () => {
@@ -109,7 +125,7 @@ export function ReturnsDialog({ invoice, notes, onClose, onChanged }) {
       await cancel.mutateAsync(note);
       toast({ title: `${note.token} deleted`, description: "Stock and the bill's due are back as before the return." });
       onChanged?.(invoice.date);
-      if (notes.length <= 1) onClose();
+      if (notes.length <= 1) onEmpty?.();
     } catch {
       // the mutation already told the user
     }
@@ -117,21 +133,11 @@ export function ReturnsDialog({ invoice, notes, onClose, onChanged }) {
 
   return (
     <>
-      <Dialog open onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="max-h-[92dvh] max-w-4xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-2xl font-extrabold">Returns on bill #{invoice.id}</DialogTitle>
-            <DialogDescription>
-              {invoice.customerName || "Walk-in"} · {formatDateDDMMMYYYY(invoice.date)} · returned {formatRupees(returned)} of {formatRupees(invoice.total)}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3 md:grid-cols-2">
-            {notes.map((note) => (
-              <ReturnCard key={note.id} note={note} invoice={invoice} onEdit={() => setEditing(note.id)} onDelete={() => setDeleting(note)} />
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
+      <div className={`grid gap-3 ${className}`}>
+        {notes.map((note) => (
+          <ReturnCard key={note.id} note={note} invoice={invoice} onEdit={() => setEditing(note.id)} onDelete={() => setDeleting(note)} />
+        ))}
+      </div>
 
       <EditReturnSheet
         open={Boolean(editingNote)}

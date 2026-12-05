@@ -44,6 +44,7 @@ import { billShareText } from "../billShareText";
 import { useBillReturns } from "@/features/returns/hooks/useBillReturns";
 import { ReturnAction } from "@/features/returns/components/ReturnAction";
 import { ReturnsSummary } from "@/features/returns/components/ReturnsSummary";
+import { PaymentHistory, PaymentHistoryButton } from "./PaymentHistory";
 
 function Tile({ icon: Icon, label, onClick, disabled, active }) {
   return (
@@ -65,6 +66,7 @@ export function MobileInvoiceSheet({ invoice, onClose, onEdit, onDelete, onChang
   const [showDelete, setShowDelete] = useState(false);
   const [showQR, setShowQR] = useState(false);
   const [showBill, setShowBill] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const printDocument = usePrintDocument();
   const shareInvoicePdf = useShareInvoicePdf();
@@ -243,6 +245,8 @@ export function MobileInvoiceSheet({ invoice, onClose, onEdit, onDelete, onChang
 
           <BillSummary lines={lines} invoice={invoice} />
 
+          <PaymentHistoryButton invoice={invoice} onOpen={() => setShowHistory(true)} />
+
           <ReturnsSummary invoice={invoice} notes={returns} onChanged={onChanged} />
 
           <div>
@@ -289,6 +293,18 @@ export function MobileInvoiceSheet({ invoice, onClose, onEdit, onDelete, onChang
               </Button>
             </div>
           )}
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={showHistory} onOpenChange={setShowHistory}>
+        <SheetContent side="bottom" className="max-h-[90dvh] space-y-4 overflow-y-auto rounded-t-3xl p-4 pb-6">
+          <div className="pr-14">
+            <SheetTitle className="text-2xl font-extrabold">Payment history</SheetTitle>
+            <SheetDescription className="truncate">
+              Bill #{invoice.id} · {invoice.customerName || "Walk-in"}
+            </SheetDescription>
+          </div>
+          <PaymentHistory invoice={invoice} />
         </SheetContent>
       </Sheet>
 
