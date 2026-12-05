@@ -16,7 +16,7 @@ import { OfflineBadge } from "@/components/common/OfflineBadge";
 import { useToast } from "@/hooks/use-toast";
 import { formatRupees } from "@/utils/formatters";
 import { parseInvoiceLines } from "@/utils/invoice";
-import { PAYMENT_METHODS } from "../paymentMethods";
+import { PAYMENT_METHODS, STORE_CREDIT_METHOD } from "../paymentMethods";
 import { PrintableInvoice } from "./PrintableInvoice";
 import { UpiPaymentCard } from "./UpiPaymentCard";
 import { usePrintDocument } from "../hooks/useInvoicePrinting";
@@ -128,7 +128,7 @@ export function InvoiceModal({ invoice, onClose, onEdit, onDelete, onChanged }) 
                     {formatRupees(invoice.total)}
                   </dd>
                 </div>
-                {PAYMENT_METHODS.map(({ key, label, icon: Icon, text }) => (
+                {[...PAYMENT_METHODS, ...(Number(invoice.store_credit) > 0 ? [STORE_CREDIT_METHOD] : [])].map(({ key, label, icon: Icon, text }) => (
                   <div key={key} className="rounded-xl border border-border/70 bg-surface px-3 py-2">
                     <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <Icon size={13} strokeWidth={ICON_STROKE} className={text} aria-hidden />
@@ -137,6 +137,9 @@ export function InvoiceModal({ invoice, onClose, onEdit, onDelete, onChanged }) 
                     <dd className={`font-display text-lg font-bold tabular-nums ${text}`}>
                       {formatRupees(invoice[key])}
                     </dd>
+                    {key === STORE_CREDIT_METHOD.key && invoice.store_credit_note && (
+                      <dd className="text-xs text-muted-foreground">{invoice.store_credit_note}</dd>
+                    )}
                   </div>
                 ))}
               </dl>

@@ -36,6 +36,8 @@ export function useInvoiceDraft({ persistKey } = {}) {
   const [lines, setLines] = useState(saved?.lines ?? []);
   const [note, setNote] = useState(saved?.note ?? "");
   const [payments, setPayments] = useState(saved?.payments ?? EMPTY_PAYMENTS);
+  const [creditNote, setCreditNote] = useState(saved?.creditNote ?? null);
+  const [giveBack, setGiveBack] = useState(saved?.giveBack ?? "keep");
   const [currentDate, setCurrentDate] = useState(() => new Date());
 
   const [lineForm, setLineForm] = useState(EMPTY_LINE_FORM);
@@ -54,14 +56,27 @@ export function useInvoiceDraft({ persistKey } = {}) {
       !note &&
       !payments.cash &&
       !payments.upi &&
-      !payments.credit;
+      !payments.credit &&
+      !creditNote;
     writeSaved(
       persistKey,
-      isEmpty ? null : { customerName, customerNumber, lines, note, payments }
+      isEmpty ? null : { customerName, customerNumber, lines, note, payments, creditNote, giveBack }
     );
-  }, [persistKey, customerName, customerNumber, lines, note, payments, editingInvoice]);
+  }, [persistKey, customerName, customerNumber, lines, note, payments, creditNote, giveBack, editingInvoice]);
 
   const total = useMemo(() => formatAmount(invoiceTotal(lines)), [lines]);
+  const storeCredit = !creditNote
+    ? 0
+    : creditNote.locked
+      ? creditNote.applied
+      : Math.max(0, Math.min(creditNote.balance, Math.floor(invoiceTotal(lines))));
+  const creditLeft = creditNote && !creditNote.locked ? creditNote.balance - storeCredit : 0;
+  const dueTotal = formatAmount(invoiceTotal(lines) - storeCredit);
+
+  const applyCreditNote = useCallback((note) => {
+    setCreditNote(note);
+    setGiveBack("keep");
+  }, []);
   const itemCount = useMemo(() => invoiceItemCount(lines), [lines]);
 
   const setPayment = useCallback((method, value) => {
@@ -70,8 +85,8 @@ export function useInvoiceDraft({ persistKey } = {}) {
 
   /** Double-clicking a payment field assigns the whole bill to that method. */
   const assignFullAmountTo = useCallback(
-    (method) => setPayment(method, formatAmount(invoiceTotal(lines))),
-    [lines, setPayment]
+    (method) => setPayment(method, dueTotal),
+    [dueTotal, setPayment]
   );
 
   const submitLineForm = useCallback(
@@ -166,8 +181,8 @@ export function useInvoiceDraft({ persistKey } = {}) {
   }, []);
 
   const snapshot = useCallback(
-    () => ({ customerName, customerNumber, lines, note, payments }),
-    [customerName, customerNumber, lines, note, payments]
+    () => ({ customerName, customerNumber, lines, note, payments, creditNote, giveBack }),
+    [customerName, customerNumber, lines, note, payments, creditNote, giveBack]
   );
 
   const restore = useCallback((bill) => {
@@ -176,6 +191,8 @@ export function useInvoiceDraft({ persistKey } = {}) {
     setLines(bill.lines ?? []);
     setNote(bill.note ?? "");
     setPayments(bill.payments ?? EMPTY_PAYMENTS);
+    setCreditNote(bill.creditNote ?? null);
+    setGiveBack(bill.giveBack ?? "keep");
     setCurrentDate(new Date());
     setLineForm(EMPTY_LINE_FORM);
     setEditingLineIndex(null);
@@ -193,6 +210,8 @@ export function useInvoiceDraft({ persistKey } = {}) {
     setLines([]);
     setNote("");
     setPayments(EMPTY_PAYMENTS);
+    setCreditNote(null);
+    setGiveBack("keep");
     setCurrentDate(new Date());
     setLineForm(EMPTY_LINE_FORM);
     setEditingLineIndex(null);
@@ -211,6 +230,12 @@ export function useInvoiceDraft({ persistKey } = {}) {
       upi: invoice.upi ?? "",
       credit: invoice.credit ?? "",
     });
+    setCreditNote(
+      Number(invoice.store_credit) > 0
+        ? { token: invoice.store_credit_note, applied: Number(invoice.store_credit), locked: true }
+        : null
+    );
+    setGiveBack("keep");
   }, []);
 
   return {
@@ -225,6 +250,14 @@ export function useInvoiceDraft({ persistKey } = {}) {
     payments,
     setPayment,
     assignFullAmountTo,
+    creditNote,
+    applyCreditNote,
+    removeCreditNote: () => applyCreditNote(null),
+    storeCredit,
+    creditLeft,
+    dueTotal,
+    giveBack,
+    setGiveBack,
     currentDate,
     setCurrentDate,
     lineForm,

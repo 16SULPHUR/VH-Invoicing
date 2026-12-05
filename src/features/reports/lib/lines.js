@@ -124,6 +124,7 @@ export function prepareBills(invoices = [], { index, nonSalePatterns = DEFAULT_N
       cash: num(invoice.cash),
       upi: num(invoice.upi),
       credit: num(invoice.credit),
+      storeCredit: num(invoice.store_credit),
       lines,
       sales,
       profit,

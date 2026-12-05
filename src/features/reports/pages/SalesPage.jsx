@@ -39,9 +39,10 @@ const periodColumns = (unit) => [
   money("cash", "Cash"),
   money("upi", "UPI"),
   money("credit", "Credit"),
+  money("storeCredit", "Credit note"),
 ];
 
-const BILL_SUMS = ["items", "sales", "adjustments", "total", "cash", "upi", "credit"];
+const BILL_SUMS = ["items", "sales", "adjustments", "total", "cash", "upi", "credit", "storeCredit"];
 
 const BILL_COLUMNS = [
   { key: "id", header: "Bill", render: (r) => <span className="font-bold">{r.id}</span> },
@@ -55,6 +56,7 @@ const BILL_COLUMNS = [
   money("cash", "Cash"),
   money("upi", "UPI"),
   money("credit", "Credit"),
+  money("storeCredit", "Credit note"),
 ];
 
 export default function SalesPage() {

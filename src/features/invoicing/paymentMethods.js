@@ -1,4 +1,4 @@
-import { Banknote, CreditCard, Smartphone } from "lucide-react";
+import { Banknote, CreditCard, Smartphone, Ticket } from "lucide-react";
 
 /**
  * Payment methods carry their own semantic hue because a cashier has to tell
@@ -31,11 +31,21 @@ export const PAYMENT_METHODS = [
   },
 ];
 
+/** Part of a bill paid with a credit note (an exchange). Not typed in like the others. */
+export const STORE_CREDIT_METHOD = {
+  key: "store_credit",
+  label: "Credit note",
+  icon: Ticket,
+  text: "text-indigo",
+  tint: "bg-indigo/10 border-indigo",
+  dot: "bg-indigo",
+};
+
 export const PAYMENT_METHOD_BY_KEY = Object.fromEntries(
   PAYMENT_METHODS.map((method) => [method.key, method])
 );
 
 /** The methods an invoice was actually settled with. */
 export function usedPaymentMethods(invoice) {
-  return PAYMENT_METHODS.filter((method) => Number(invoice[method.key]) > 0);
+  return [...PAYMENT_METHODS, STORE_CREDIT_METHOD].filter((method) => Number(invoice[method.key]) > 0);
 }

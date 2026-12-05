@@ -125,6 +125,7 @@ function Receipt({ bill, payments }) {
   const rows = [
     ["Cash", toNumber(bill.cash)],
     ["UPI", toNumber(bill.upi)],
+    [bill.store_credit_note ? `Credit note ${bill.store_credit_note}` : "Credit note", toNumber(bill.store_credit)],
     ...payments.map((payment) => [
       `${METHOD[payment.method] ?? "Paid"} on ${formatDateDDMMMYYYY(payment.paid_on)}`,
       toNumber(payment.amount),

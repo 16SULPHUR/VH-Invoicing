@@ -34,6 +34,7 @@ export function totals(bills) {
     cash: sum(bills, (b) => b.cash),
     upi: sum(bills, (b) => b.upi),
     credit: sum(bills, (b) => b.credit),
+    storeCredit: sum(bills, (b) => b.storeCredit),
     discount: sum(lines, (l) => l.discount),
     margin,
     profit,

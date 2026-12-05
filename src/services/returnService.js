@@ -17,6 +17,13 @@ async function callReturnFunction(name, args) {
 }
 
 export const returnService = {
+  /** A credit note by its number; "102" and "cn102" both find CN102. */
+  async findCreditNote(token) {
+    const digits = String(token ?? "").replace(/\D/g, "");
+    if (!digits) return null;
+    return unwrap(await supabase.from("credit_notes").select("*").eq("token", `CN${digits}`).maybeSingle());
+  },
+
   /** Return notes for one bill, oldest first. Empty until goods_return.sql has been run. */
   async listForInvoice(invoice) {
     try {

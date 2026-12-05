@@ -20,10 +20,10 @@ export function useInvoiceEditor({ invoice, onSaved }) {
   }, [invoice, loadInvoice, reset]);
 
   const save = useCallback(async () => {
-    if (!paymentsBalance(draft.payments, draft.total)) {
+    if (!paymentsBalance(draft.payments, draft.dueTotal)) {
       toast({
         title: "Payments do not match",
-        description: `Cash + UPI + Credit must equal ₹${draft.total}.`,
+        description: `Cash + UPI + Credit must equal ₹${draft.dueTotal}.`,
         variant: "destructive",
       });
       return;

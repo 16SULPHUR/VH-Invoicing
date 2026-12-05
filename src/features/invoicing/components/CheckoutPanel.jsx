@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { AgreedPrice } from "./AgreedPrice";
 import { NoteField } from "./NoteField";
 import { PaymentDetails } from "./PaymentDetails";
+import { CreditNotePayment } from "./CreditNotePayment";
 import { formatRupees, toNumber } from "@/utils/formatters";
 import { paymentsTotal } from "@/utils/invoice";
 import { ICON_STROKE } from "@/config/navigation";
@@ -13,10 +14,11 @@ import { ICON_STROKE } from "@/config/navigation";
  */
 export function CheckoutPanel({ draft, onSubmit, onCancelEdit, isSubmitting, submitLabel = "Print bill", children }) {
   const total = toNumber(draft.total);
+  const due = toNumber(draft.dueTotal);
   const paid = paymentsTotal(draft.payments);
-  const balance = total - paid;
+  const balance = due - paid;
   const settled = Math.abs(balance) < 0.01;
-  const unpaid = paid === 0;
+  const unpaid = paid === 0 && due > 0;
 
   return (
     <aside className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto bg-surface p-5 md:border-l-[1.5px] md:border-border">
@@ -40,6 +42,8 @@ export function CheckoutPanel({ draft, onSubmit, onCancelEdit, isSubmitting, sub
         onAssignFullAmount={draft.assignFullAmountTo}
       />
 
+      <CreditNotePayment draft={draft} />
+
       <div
         className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-bold ${
           unpaid
@@ -49,11 +53,23 @@ export function CheckoutPanel({ draft, onSubmit, onCancelEdit, isSubmitting, sub
               : "bg-marigold/15 text-warning"
         }`}
       >
-        <span>{unpaid ? "Blank goes on credit" : settled ? "Settled" : balance > 0 ? "Still to collect" : "Paid too much"}</span>
+        <span>
+          {unpaid
+            ? draft.storeCredit > 0
+              ? "Still to collect"
+              : "Blank goes on credit"
+            : settled
+              ? draft.storeCredit > 0 && due === 0
+                ? "Paid by credit note"
+                : "Settled"
+              : balance > 0
+                ? "Still to collect"
+                : "Paid too much"}
+        </span>
         {settled && !unpaid ? (
           <Check size={17} strokeWidth={2.4} aria-hidden />
         ) : (
-          <span className="tabular-nums">{unpaid ? "" : formatRupees(Math.abs(balance))}</span>
+          <span className="tabular-nums">{unpaid && !draft.storeCredit ? "" : formatRupees(Math.abs(balance))}</span>
         )}
       </div>
 

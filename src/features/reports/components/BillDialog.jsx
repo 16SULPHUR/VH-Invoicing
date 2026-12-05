@@ -33,7 +33,7 @@ export function BillDialog({ bill, onClose }) {
               ))}
             </ul>
             <dl className="grid grid-cols-4 gap-2 rounded-xl bg-muted/60 p-3 text-center text-xs">
-              {[["Total", bill.total], ["Cash", bill.cash], ["UPI", bill.upi], ["Credit", bill.credit]].map(([label, value]) => (
+              {[["Total", bill.total], ["Cash", bill.cash], ["UPI", bill.upi], ["Credit", bill.credit], ...(bill.storeCredit ? [["Credit note", bill.storeCredit]] : [])].map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-muted-foreground">{label}</dt>
                   <dd className="font-bold tabular-nums">{rupees(value)}</dd>

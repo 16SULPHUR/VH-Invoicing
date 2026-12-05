@@ -16,7 +16,7 @@ import { useBooksSettings } from "@/features/books/booksSettings";
 import { customerService } from "@/services/customerService";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryClient";
-import { toNumber } from "@/utils/formatters";
+import { formatRupees, toNumber } from "@/utils/formatters";
 import { formatInvoiceDate } from "@/utils/date";
 import { PrintableInvoice } from "../components/PrintableInvoice";
 import { useInvoiceDraft } from "./useInvoiceDraft";
@@ -199,10 +199,10 @@ export function useInvoiceWorkspace({
   }, [draft, loadScannedProducts]);
 
   const updateInvoice = useCallback(async () => {
-    if (!paymentsBalance(draft.payments, draft.total)) {
+    if (!paymentsBalance(draft.payments, draft.dueTotal)) {
       toast({
         title: "Payments do not match",
-        description: `Cash + UPI + Credit must equal ₹${draft.total}.`,
+        description: `Cash + UPI + Credit must equal ₹${draft.dueTotal}.`,
         variant: "destructive",
       });
       return;
@@ -257,28 +257,41 @@ export function useInvoiceWorkspace({
         return;
       }
 
+      const exchange = draft.creditNote && !draft.creditNote.locked ? draft.creditNote : null;
+      if (exchange && !isOnline) {
+        toast({
+          title: "You are offline",
+          description: "A bill paid with a credit note needs a connection. Remove the credit note or wait.",
+          variant: "destructive",
+        });
+        return;
+      }
+
       // Left blank means the customer owes it all; partly filled is almost always a typo.
-      if (!paymentsBalance(draft.payments, draft.total, { allowUnpaid: true })) {
+      if (!paymentsBalance(draft.payments, draft.dueTotal, { allowUnpaid: true })) {
         toast({
           title: "Payments do not match",
           description: `Cash + UPI + Credit (₹${paymentsTotal(draft.payments).toFixed(
             2
-          )}) must equal ₹${draft.total}, or be left blank to put it all on credit.`,
+          )}) must equal ₹${draft.dueTotal}, or be left blank to put it all on credit.`,
           variant: "destructive",
         });
         return;
       }
       const unpaid = paymentsTotal(draft.payments) === 0;
+      const due = toNumber(draft.dueTotal);
       const bill = withKnownPhone(
         {
           ...draft,
           customerName,
           customerNumber,
-          payments: unpaid ? { cash: "", upi: "", credit: draft.total } : draft.payments,
+          payments: unpaid ? { cash: "", upi: "", credit: due > 0 ? draft.dueTotal : "" } : draft.payments,
         },
         customers
       );
       if (blockedByCredit(bill)) return;
+      const giveBack = exchange && draft.creditLeft > 0 && draft.giveBack !== "keep" ? draft.creditLeft : 0;
+      const storeFields = exchange ? { store_credit: draft.storeCredit, store_credit_note: exchange.token } : {};
 
       const invoiceId = nextInvoiceId;
       if (!remote) {
@@ -290,7 +303,7 @@ export function useInvoiceWorkspace({
             customerContact={bill.customerNumber}
             products={draft.lines}
             total={draft.total}
-            payments={bill.payments}
+            payments={{ ...bill.payments, ...storeFields }}
             note={draft.note}
           />
         );
@@ -306,7 +319,14 @@ export function useInvoiceWorkspace({
 
       const date = new Date().toISOString();
       try {
-        const saved = await invoiceService.createInvoice(toPayload(bill, { id: invoiceId, date }));
+        const payload = { ...toPayload(bill, { id: invoiceId, date }), ...storeFields };
+        const saved = exchange
+          ? await invoiceService.createInvoiceWithCredit(payload, {
+              noteId: exchange.id,
+              changeCash: draft.giveBack === "cash" ? giveBack : 0,
+              changeUpi: draft.giveBack === "upi" ? giveBack : 0,
+            })
+          : await invoiceService.createInvoice(payload);
         const savedAsOther = saved._syncStatus === "synced" && Number(saved.id) !== invoiceId;
         lastIssuedIdRef.current = savedAsOther ? Number(saved.id) : invoiceId;
         if (savedAsOther) {
@@ -325,7 +345,17 @@ export function useInvoiceWorkspace({
               : "Invoice saved offline. It will sync when you are back online.",
           });
         } else if (remote) {
-          await remote.send(null, { reprint: { ...toPayload(bill, { id: invoiceId, date }), ...saved } });
+          await remote.send(null, { reprint: { ...payload, ...saved } });
+        }
+        if (exchange) {
+          toast({
+            title: giveBack > 0 ? `Give ${formatRupees(giveBack)} back ${draft.giveBack === "cash" ? "in cash" : "by UPI"}` : `${exchange.token} used on bill #${saved.id}`,
+            description:
+              draft.creditLeft > 0 && giveBack === 0
+                ? `${formatRupees(draft.creditLeft)} is still on ${exchange.token}.`
+                : `${exchange.token} is used up.`,
+          });
+          queryClient.invalidateQueries({ queryKey: queryKeys.shopTools.records("credit_notes") });
         }
 
         draft.reset();
@@ -343,6 +373,8 @@ export function useInvoiceWorkspace({
     [
       draft,
       customers,
+      isOnline,
+      queryClient,
       nextInvoiceId,
       blockedByCredit,
       printDocument,
