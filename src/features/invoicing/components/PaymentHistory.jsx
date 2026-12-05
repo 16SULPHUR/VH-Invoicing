@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, Receipt, Repeat, Undo2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, History, Receipt, Repeat, Undo2 } from "lucide-react";
 import { formatRupees } from "@/utils/formatters";
 import { formatDateDDMMMYYYY } from "@/utils/date";
 import { ICON_STROKE } from "@/config/navigation";
@@ -24,19 +24,40 @@ function Stat({ label, value, className = "" }) {
   );
 }
 
+/** One tappable line on a bill that opens its payment history. */
+export function PaymentHistoryButton({ invoice, onOpen, active = false }) {
+  const { history } = useBillHistory(invoice);
+  const steps = history?.events.length ?? 0;
+  const due = history?.due ?? 0;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-expanded={active}
+      className={`press flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3 text-left ${active ? "border-rani bg-rani/10" : "border-border bg-surface"}`}
+    >
+      <History className={`h-5 w-5 shrink-0 ${active ? "text-rani" : "text-indigo"}`} strokeWidth={ICON_STROKE} aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold">Payment history</span>
+        <span className="block text-xs text-muted-foreground">
+          {steps} {steps === 1 ? "step" : "steps"} · {due > 0 ? `${formatRupees(due)} due` : "nothing due"}
+        </span>
+      </span>
+      <ChevronRight className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${active ? "rotate-180" : ""}`} aria-hidden />
+    </button>
+  );
+}
+
 export function PaymentHistory({ invoice }) {
   const { history, isLoading } = useBillHistory(invoice);
   if (!history) return null;
   const { events, paid, returned, due } = history;
 
   return (
-    <section aria-labelledby="payment-history" className="space-y-3 rounded-2xl border border-border bg-surface-elevated p-4">
-      <header className="flex items-baseline justify-between gap-3">
-        <h3 id="payment-history" className="font-display text-lg font-extrabold">Payment history</h3>
-        {isLoading && <span className="text-xs text-muted-foreground">Loading…</span>}
-      </header>
+    <div className="space-y-3">
+      {isLoading && <p className="text-xs text-muted-foreground">Loading…</p>}
 
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-2">
         <Stat label="Bill" value={formatRupees(invoice.total)} />
         <Stat label="Paid" value={formatRupees(paid)} className="text-cash" />
         <Stat label="Returned" value={formatRupees(returned)} className={returned > 0 ? "text-warning" : ""} />
@@ -89,6 +110,6 @@ export function PaymentHistory({ invoice }) {
           );
         })}
       </ol>
-    </section>
+    </div>
   );
 }
