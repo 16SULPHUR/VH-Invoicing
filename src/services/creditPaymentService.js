@@ -26,6 +26,8 @@ export const creditPaymentService = {
 
   /** Records one payment per allocation and moves that amount from credit to the chosen method. */
   async record({ allocations, method, paidOn, note }) {
+    const { data: auth } = await supabase.auth.getSession();
+    const author = auth?.session?.user?.email ?? null;
     for (const { invoice, amount } of allocations) {
       const [payment] = unwrap(
         await supabase
@@ -40,6 +42,7 @@ export const creditPaymentService = {
               method,
               paid_on: paidOn,
               note: note || null,
+              author,
             },
           ])
           .select()

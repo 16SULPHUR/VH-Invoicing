@@ -32,6 +32,7 @@ import { billShareText } from "../billShareText";
 import { useBillReturns } from "@/features/returns/hooks/useBillReturns";
 import { ReturnAction } from "@/features/returns/components/ReturnAction";
 import { ReturnsSummary } from "@/features/returns/components/ReturnsSummary";
+import { PaymentHistory } from "./PaymentHistory";
 
 export function InvoiceModal({ invoice, onClose, onEdit, onDelete, onChanged }) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -118,7 +119,10 @@ export function InvoiceModal({ invoice, onClose, onEdit, onDelete, onChanged }) 
           </DialogHeader>
 
           <div className="grid gap-4 p-4 lg:grid-cols-[1fr_16rem]">
-            <div className="max-h-[68dvh] overflow-auto rounded-2xl bg-secondary p-4">{printable}</div>
+            <div className="min-w-0 space-y-4">
+              <div className="max-h-[68dvh] overflow-auto rounded-2xl bg-secondary p-4">{printable}</div>
+              <PaymentHistory invoice={invoice} />
+            </div>
 
             <div className="space-y-4">
               <dl className="grid grid-cols-2 gap-2 lg:grid-cols-1">
